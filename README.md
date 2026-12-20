@@ -114,9 +114,7 @@ Other related initiatives include:
 
 Developed as part of the OpsDent ecosystem to explore and implement automated patient appointment booking through WhatsApp.
 
-## 👨‍💻 Author
 
-**Founder & Product Developer – OpsDent**
 
 Focused on developing practical software solutions and automation systems for businesses in Somalia.
 
