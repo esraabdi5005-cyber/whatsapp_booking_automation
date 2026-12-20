@@ -110,9 +110,6 @@ Other related initiatives include:
 - **OpsDent Affiliate Program:** A partner-based marketing and referral program.
 - **WhatsApp Booking Automation:** A conversational booking solution for patients.
 
-## 📌 Project Status
-
-Developed as part of the OpsDent ecosystem to explore and implement automated patient appointment booking through WhatsApp.
 
 
 
