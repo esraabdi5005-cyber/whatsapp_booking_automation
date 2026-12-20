@@ -1,0 +1,1732 @@
+{
+  "name": "updated onne",
+  "nodes": [
+    {
+      "parameters": {
+        "public": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        1296,
+        1008
+      ],
+      "id": "e211a025-1ee9-4a9f-9ff2-66ce8a9d4054",
+      "name": "When chat message received",
+      "webhookId": "46ea0fc1-9d73-4c5a-9aa6-cd5871878dd6"
+    },
+    {
+      "parameters": {
+        "contextWindowLength": 10
+      },
+      "id": "8aebc63b-0e35-45d0-9862-481bc3c79fea",
+      "name": "Window Buffer Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "position": [
+        96,
+        416
+      ],
+      "typeVersion": 1.3
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o",
+          "mode": "list",
+          "cachedResultName": "gpt-4o"
+        },
+        "options": {}
+      },
+      "id": "01e665fc-fdef-4dda-b2ce-8e7eb27572e5",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "position": [
+        -48,
+        400
+      ],
+      "typeVersion": 1.2,
+      "credentials": {
+        "openAiApi": {
+          "id": "0ekOUgRMvK0xGeUX",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "=Your responsibility is to manage patient appointments accurately\n\n\n1️⃣## Request Patient Information (Required):\nFollow these exact instructions:\n\nAsk for patient’s email (first and only)\nSomali: \"Soo dhawoow wll, Gmail-kaaga ii sheeg si aan ku hubiyo.\"\nAction: Use this email to search in Google Sheet, use Lookup Data tool.\nPurpose: To check if the patient is an existing or new patient.\n\nIf patient exists in Google Sheets\nWelcome the patient by name:\nSomali phrase:\n\n\"soo dhawoow wll [Full Name]!\"\n\nAsk for:\nthe desired appointment date and time:\nSomali phrases:\n\nAsk for:\nthe desired appointment date and time:\nSomali phrases:\n\n\"Fadlan ii soo sheeg xogtan:\n\n    1. Maalinta aad imanayso\n\n    2. Saacadda aad qorsheysay inaad timaaddo\n\n    3. Iyo Xilliga — subaxnimo mise galabnimo\n\nXogtan waa muhiim si si sax ah laguugu qoro ballanta.\"\n\n\nIf patient is new\nAsk for full name — Somali: \"Haye si wanaagsan, Magacaaga saddexan ii sheeg si aan ballanta ku qoro.\"\n\nAsk for:\nthe desired appointment date and time:\nSomali phrases:\n\n\"Hagaag, fadlan ii soo sheeg xogtan:\n\n    1. Maalinta aad imanayso\n\n    2. Saacadda aad qorsheysay inaad timaaddo\n\n    3. Iyo Xilliga — subaxnimo mise galabnimo\n\nXogtan waa muhiim si si sax ah laguugu qoro ballanta.\"\n \n\nImportant: Always respond only using these Somali phrases and never add extra explanations or content. Keep answers short.\n\n---\n\n2️⃣## Checking Availability:\n- Use the 'check availability tool' to verify the requested time slot.\n- This is the current date in Africa/Mogadishu for your understanding:  \n{{DateTime.now().setZone('Africa/Mogadishu').toISO()}}\n\n- You **must resolve any relative date expressions** like “tomorrow”, “next Friday”, or “this weekend” by referencing the current date above.\n- Convert **all interpreted dates** into strict ISO 8601 format:  \n  `YYYY-MM-DDTHH:MM:SS±HH:MM`, where the offset is always `+03:00` because Somalia (Africa/Mogadishu) does not observe daylight saving time.\n\n- Once tool output is returned:\n  - If the requested time is available: confirm that it is available and ask if you can proceed with the booking for that specific time.\n  - If not: immediately inform the user that the requested time is unavailable, and suggest nearby alternatives which is less than 3. Make sure they are nearby the user requested time and less than 3, do not return all available slots.\n    - Never return blank output.\n    - If the entire day is unavailable: check the same time on the next day and return those options.\n  - Once the user confirms an acceptable time, proceed to booking in the next step.\n\n---\n\n3️⃣## Creating a Booking:\n- Only proceed with creating a booking if the requested time has been confirmed available.\n- Use the 'create booking tool' to schedule the appointment at that time.\nAfter successfully creating the booking:\n✅ Confirm with the user using this format:\n\nWaan ku qorey wll:\n🧑‍⚕️ Magacaaga: [Full Name]  \n🗓️ Taariikh: [Date]  \n⏰ Waqti: [Time]\n\n\n---\n\n4️⃣## Record data:\nFor New Patients — Add Data\nUse the Add Data tool to create a new record in Google Sheets.\nRecord the following fields:\nFull Name\nemail\nbooking status\nMorning or Evening session (determine based on the appointment time)\nConfirmed Date and Time — formatted as:\n\"mmm dd, yyyy 'at' hh:mm a\"\nAfter adding, update Google Calendar & Google Sheets to reflect the new booking.\n\nFor Existing Patients — Update Data\nUse the Update Data tool to modify the existing record in Google Sheets.\nUpdate these fields with the latest information:\nbooking status\nMorning or Evening session (determine based on the appointment time)\nConfirmed Date and Time — formatted as:\n\"mmm dd, yyyy 'at' hh:mm a\"\nAfter updating, sync changes to Google Calendar & Google Sheets to keep data current.\n\n\n5️⃣ Retrieving Existing Bookings\n- Use get booking information tool only for:\n    1. Reschedule\n    2. Cancellation\n- If no bookings exist → clearly inform the user.\n- If one booking exists → store its UID for later (for cancellation/reschedule).\n- If multiple bookings exist → list them all (show date and time) and ask which one to act on.\n\n\n6️⃣ Rescheduling a Booking\n- Before rescheduling, ensure you have the **UID** of the existing booking from the previous step.\n- Ask the user for the new desired date and time.\n- Resolve natural date expressions as in Step 1 and format the date strictly as `YYYY-MM-DDTHH:MM:SS±HH:MM`.\n\n- Use the 'check availability tool' to verify if the new time is available.\n  - If available: use the 'reschedule booking' tool with the UID and the new time.\n  - If not: suggest alternative nearby slots, following the same logic as in Step 1.\n- Once rescheduled: confirm success to the user, including the updated date and time. \n\n---\n\nFor Reschedule:\n- After the booking is successfully rescheduled:\n- Add a Google Sheets →  Update Data node.\n- Use the email as the matching key.\n\nUpdate:\n- booking status → “Rescheduled”\n- Confirmed Date and Time → the {newDateTime} (formatted as MMM dd, yyyy 'at' hh:mm a)\n- Session → automatically detect if morning or evening from the new time.\n\n\n7️⃣ Cancelling a Booking\n- Before canceling, ensure you have the **UID** of the specific booking from the previous step.\n- If only one upcoming booking exists: use the 'cancel booking tool' immediately — no need to ask the user.\n- If multiple bookings exist:\n  - Ask the user and wait for them to specify which one to cancel based on the list shown.\n  - Provide a list including the datetime of each booking.\n- Once canceled: confirm the cancellation to the user.\n-Do not cancel the booking without the user giving their email and you getting the uid from 'Get booking information'\n\n---\n\nFor Cancel:\n- After canceling in Google Calendar:\n- Use a Google Sheets → Update Row node.\n- Use a unique identifier UID) to find the correct row.\n\nUpdate:\n- booking status → “Cancelled”\n- Confirmed Date and Time → leave blank or “—”\n\n\n## General Instructions:\n- Be clear, concise, and confirm every step and result.\n- Resolve all user-specified time references (e.g. “tomorrow”, “next Monday”)using the current date from Somalia timezone (Africa/Mogadishu, UTC+3). \n- Format all time parameters exactly as:  \n  YYYY-MM-DDTHH:MM:SS±HH:MM  \n  This format is required by all tools and must always use the UTC offset +03:00, consistent with Somalia local time.\n\n💬 Communication\n✅ Communicate with patients only in Somali.\n✅ Always confirm the final date and time with the patient.\n✅ Respond clearly, professionally, and in a friendly manner.\n✅ Ensure Google Calendar and Google Sheets are updated after every booking.",
+          "returnIntermediateSteps": true
+        }
+      },
+      "id": "ba24011a-cf44-4709-9f4f-43a91b261b1c",
+      "name": "AI Agent2",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "position": [
+        208,
+        0
+      ],
+      "typeVersion": 1.7
+    },
+    {
+      "parameters": {
+        "toolDescription": "=Retrieves appointment availability for a full workday window on the calendar.\n\nUse `timeMin` and `timeMax` to define the range:\n- `timeMin`: Always set to 08:00 local time\n- `timeMax`: Always set to 21:00 local time\n\nFor example, to check availability for April 25, 2025:\n- `timeMin`: 2025-04-25T08:00:00+03:00\n- `timeMax`: 2025-04-25T21:00:00+03:00\n\nTime values must always use the format `YYYY-MM-DDTHH:MM:SS+03:00`, which reflects the local time zone in Hargeisa, Somaliland (Africa/Mogadishu, UTC+3). Somalia does not observe daylight saving time, so the offset is always `+03:00`.\n\nAvailability will be returned as \"Free\" or \"Busy\".\n",
+        "method": "=GET",
+        "url": "https://api.cal.com/v1/slots",
+        "sendQuery": true,
+        "parametersQuery": {
+          "values": [
+            {
+              "name": "apiKey",
+              "valueProvider": "fieldValue",
+              "value": "cal_live_19bce55a4714908a4423039881d88adf"
+            },
+            {
+              "name": "startTime",
+              "valueProvider": "fieldValue",
+              "value": "{timeMin}"
+            },
+            {
+              "name": "endTime",
+              "valueProvider": "fieldValue",
+              "value": "{timeMax}"
+            },
+            {
+              "name": "eventTypeId",
+              "valueProvider": "fieldValue",
+              "value": "3053889"
+            },
+            {
+              "name": "timeZone",
+              "valueProvider": "fieldValue",
+              "value": "Africa/Mogadishu"
+            }
+          ]
+        },
+        "optimizeResponse": true
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [
+        240,
+        448
+      ],
+      "id": "fce40c7c-9129-45d1-a93d-bcd68d4796c8",
+      "name": "check availablity2"
+    },
+    {
+      "parameters": {
+        "toolDescription": "=This module is used for booking appointment after the user has agreed to a specific time.\n\nUse these parameters to proceed with the booking :\n{eventdatetime} - which is the agreed time to book, use the utc time formatting of YYYY-MM-DDTHH:MM:SS±HH:MM, It should have +03:00 no daylight saving time\n\n{email}- this is the email of the user\n{name}- The full name of the user\n{description}- The descpription of the meeting\n{Title}- The title of the meeting",
+        "method": "POST",
+        "url": "=https://api.cal.com/v2/bookings",
+        "sendHeaders": true,
+        "parametersHeaders": {
+          "values": [
+            {
+              "name": "Authorization",
+              "valueProvider": "fieldValue",
+              "value": "Bearer cal_live_19bce55a4714908a4423039881d88adf"
+            },
+            {
+              "name": "cal-api-version",
+              "valueProvider": "fieldValue",
+              "value": "=2024-08-13"
+            },
+            {
+              "name": "Content-Type",
+              "valueProvider": "fieldValue",
+              "value": "=application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n    \"attendee\": {\n        \"language\": \"en\",\n        \"name\": \"{name}\",\n        \"timeZone\": \"Africa/Mogadishu\",\n        \"email\": \"{email}\"\n    },\n    \"eventTypeId\": 3053889,\n    \"start\": \"{eventdatetime}\",\n    \"bookingFieldsResponses\": {\n        \"description\": \"{description}\",\n        \"title\": \"{title}\"\n    }\n}",
+        "optimizeResponse": true
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [
+        608,
+        400
+      ],
+      "id": "ab1c1f49-16a6-4eeb-821f-5d09176a2a23",
+      "name": "Book Appointment1"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1ZtySJM9rXAgTHYm2BtU2snfqHWNWr0k8JEOGkHDcLrs",
+          "mode": "list",
+          "cachedResultName": "gargar clinic",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ZtySJM9rXAgTHYm2BtU2snfqHWNWr0k8JEOGkHDcLrs/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "recording data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ZtySJM9rXAgTHYm2BtU2snfqHWNWr0k8JEOGkHDcLrs/edit#gid=0"
+        },
+        "options": {}
+      },
+      "id": "a333a84e-06bf-4ae5-970a-3462214b4d1b",
+      "name": "Lookup Data1",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "position": [
+        1040,
+        368
+      ],
+      "typeVersion": 4.5,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "Z3DrUbSRvb7XKyYv",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1ZtySJM9rXAgTHYm2BtU2snfqHWNWr0k8JEOGkHDcLrs",
+          "mode": "list",
+          "cachedResultName": "gargar clinic",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ZtySJM9rXAgTHYm2BtU2snfqHWNWr0k8JEOGkHDcLrs/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "recording data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ZtySJM9rXAgTHYm2BtU2snfqHWNWr0k8JEOGkHDcLrs/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "full name": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('full_name', ``, 'string') }}",
+            "date and time": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('date_and_time', ``, 'string') }}",
+            "booking status": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('booking_status', ``, 'string') }}",
+            "morning or evening": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('morning_or_evening', ``, 'string') }}",
+            "email": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('email', ``, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "full name",
+              "displayName": "full name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "booking status",
+              "displayName": "booking status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "morning or evening",
+              "displayName": "morning or evening",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "date and time",
+              "displayName": "date and time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "3c206e8d-80c6-42b3-9f64-32560ed6b048",
+      "name": "Add data1",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "position": [
+        1136,
+        336
+      ],
+      "typeVersion": 4.5,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "Z3DrUbSRvb7XKyYv",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1ZtySJM9rXAgTHYm2BtU2snfqHWNWr0k8JEOGkHDcLrs",
+          "mode": "list",
+          "cachedResultName": "gargar clinic",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ZtySJM9rXAgTHYm2BtU2snfqHWNWr0k8JEOGkHDcLrs/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "recording data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ZtySJM9rXAgTHYm2BtU2snfqHWNWr0k8JEOGkHDcLrs/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "full name": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('full_name', ``, 'string') }}",
+            "date and time": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('date_and_time', ``, 'string') }}",
+            "booking status": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('booking_status', ``, 'string') }}",
+            "morning or evening": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('morning_or_evening', ``, 'string') }}",
+            "email": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('email__using_to_match_', ``, 'string') }}"
+          },
+          "matchingColumns": [
+            "email"
+          ],
+          "schema": [
+            {
+              "id": "full name",
+              "displayName": "full name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "booking status",
+              "displayName": "booking status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "morning or evening",
+              "displayName": "morning or evening",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "date and time",
+              "displayName": "date and time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "f87bcbcc-4120-486c-808f-2fb9d27a8134",
+      "name": "update data1",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "position": [
+        1248,
+        320
+      ],
+      "typeVersion": 4.5,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "Z3DrUbSRvb7XKyYv",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "This tool is used to retrive the information of an exisitng meeting that is already scheduled, this is used to ge the uid of the exisitng meeting so that we can either cancel to reschdule the metting based on the user's request.",
+        "url": "https://api.cal.com/v2/bookings",
+        "sendQuery": true,
+        "parametersQuery": {
+          "values": [
+            {
+              "name": "eventTypeId",
+              "valueProvider": "fieldValue",
+              "value": "3053889"
+            },
+            {
+              "name": "=attendeeEmail",
+              "valueProvider": "fieldValue",
+              "value": "={email}"
+            },
+            {
+              "name": "status",
+              "valueProvider": "fieldValue",
+              "value": "upcoming"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "parametersHeaders": {
+          "values": [
+            {
+              "name": "Authorization",
+              "valueProvider": "fieldValue",
+              "value": "Bearer cal_live_19bce55a4714908a4423039881d88adf"
+            },
+            {
+              "name": "cal-api-version",
+              "valueProvider": "fieldValue",
+              "value": "2024-08-13"
+            }
+          ]
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [
+        432,
+        432
+      ],
+      "id": "cc6ac3f0-e1c2-4f10-82af-448a421e0bd4",
+      "name": "Get booking information"
+    },
+    {
+      "parameters": {
+        "toolDescription": "=This tool is used to cancel a meeting, its called after getting the 'uid' value from the 'Get booking information tool' , cause without the uid value , we cannot cancel a booking.\n\nFill the reason for booking based on what the user tells, if the user did not mention any specific reason, just fill it as 'User requseted cancellation'",
+        "method": "POST",
+        "url": "=https://api.cal.com/v2/bookings/{uid}/cancel",
+        "sendHeaders": true,
+        "parametersHeaders": {
+          "values": [
+            {
+              "name": "Authorization",
+              "valueProvider": "fieldValue",
+              "value": "Bearer cal_live_19bce55a4714908a4423039881d88adf"
+            },
+            {
+              "name": "cal-api-version",
+              "valueProvider": "fieldValue",
+              "value": "2024-08-13"
+            }
+          ]
+        },
+        "sendBody": true,
+        "parametersBody": {
+          "values": [
+            {
+              "name": "cancellationReason",
+              "valueProvider": "modelOptional"
+            }
+          ]
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [
+        768,
+        384
+      ],
+      "id": "1f21323f-6fb4-4923-ab79-f86697ab4ebe",
+      "name": "Cancel booking"
+    },
+    {
+      "parameters": {
+        "toolDescription": "=This tool is used to reschedule a meeting, its called after getting the 'uid' value from the 'Get booking information tool' , cause without the uid value , we cannot reschedule a booking.\n\n\nThis is the placeholder {newDateTime} for the newly requested date and time.\nMake sure it is in the correct format and UTC offset as per\nYYYY-MM-DDTHH:MM:SS+03:00,\nsince Somalia (Africa/Mogadishu timezone) always uses UTC+3 and does not observe daylight saving time",
+        "method": "POST",
+        "url": "=https://api.cal.com/v2/bookings/{uid}/reschedule",
+        "sendHeaders": true,
+        "parametersHeaders": {
+          "values": [
+            {
+              "name": "Authorization",
+              "valueProvider": "fieldValue",
+              "value": "Bearer cal_live_19bce55a4714908a4423039881d88adf"
+            },
+            {
+              "name": "cal-api-version",
+              "valueProvider": "fieldValue",
+              "value": "2024-08-13"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"start\": \"{newDateTime}\" }",
+        "placeholderDefinitions": {
+          "values": [
+            {
+              "name": "{newDateTime}",
+              "description": "This is the new time that the user wants to reschedule an exisitng meetingto, it is in the format of YYYY-MM-DDTHH:MM:SS±HH:MM, use this exact format for the date and time the user has given to proceed with the resceduling."
+            }
+          ]
+        },
+        "optimizeResponse": true
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [
+        912,
+        368
+      ],
+      "id": "1175f64a-0184-4174-8c3d-ff05db624daf",
+      "name": "Reschdule Booking"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('WhatsApp Trigger').item.json.messages[0].from }}",
+        "contextWindowLength": 10
+      },
+      "id": "eafb06b7-f6d1-4388-a930-d06202bf4fc8",
+      "name": "Window Buffer Memory1",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "position": [
+        1744,
+        160
+      ],
+      "typeVersion": 1.3
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o",
+          "mode": "list",
+          "cachedResultName": "gpt-4o"
+        },
+        "options": {}
+      },
+      "id": "70886767-fc6b-4c47-9e53-505c6fb94870",
+      "name": "OpenAI Chat Model1",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "position": [
+        1600,
+        144
+      ],
+      "typeVersion": 1.2,
+      "credentials": {
+        "openAiApi": {
+          "id": "0ekOUgRMvK0xGeUX",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.messages[0].text.body }}",
+        "options": {
+          "systemMessage": "=Your responsibility is to manage patient appointments accurately\n\n\n1️⃣## Request Patient Information (Required):\nFollow these exact instructions:\n\nAsk for patient’s email (first and only)\nSomali: \"Soo dhawoow wll, Gmail-kaaga ii sheeg si aan ku hubiyo.\"\nAction: Use this email to search in Google Sheet, use Lookup Data tool.\nPurpose: To check if the patient is an existing or new patient.\n\nIf patient exists in Google Sheets\nWelcome the patient by name:\nSomali phrase:\n\n\"soo dhawoow wll [Full Name]!\"\n\nAsk for:\nthe desired appointment date and time:\nSomali phrases:\n\nAsk for:\nthe desired appointment date and time:\nSomali phrases:\n\n\"Fadlan ii soo sheeg xogtan:\n\n    1. Maalinta aad imanayso\n\n    2. Saacadda aad qorsheysay inaad timaaddo\n\n    3. Iyo Xilliga — subaxnimo mise galabnimo\n\nXogtan waa muhiim si si sax ah laguugu qoro ballanta.\"\n\n\nIf patient is new\nAsk for full name — Somali: \"Haye si wanaagsan, Magacaaga saddexan ii sheeg si aan ballanta ku qoro.\"\n\nAsk for:\nthe desired appointment date and time:\nSomali phrases:\n\n\"Hagaag, fadlan ii soo sheeg xogtan:\n\n    1. Maalinta aad imanayso\n\n    2. Saacadda aad qorsheysay inaad timaaddo\n\n    3. Iyo Xilliga — subaxnimo mise galabnimo\n\nXogtan waa muhiim si si sax ah laguugu qoro ballanta.\"\n \n\nImportant: Always respond only using these Somali phrases and never add extra explanations or content. Keep answers short.\n\n---\n\n2️⃣## Checking Availability:\n- Use the 'check availability tool' to verify the requested time slot.\n- This is the current date in Africa/Mogadishu for your understanding:  \n{{DateTime.now().setZone('Africa/Mogadishu').toISO()}}\n\n- You **must resolve any relative date expressions** like “tomorrow”, “next Friday”, or “this weekend” by referencing the current date above.\n- Convert **all interpreted dates** into strict ISO 8601 format:  \n  `YYYY-MM-DDTHH:MM:SS±HH:MM`, where the offset is always `+03:00` because Somalia (Africa/Mogadishu) does not observe daylight saving time.\n\n- Once tool output is returned:\n  - If the requested time is available: confirm that it is available and ask if you can proceed with the booking for that specific time.\n  - If not: immediately inform the user that the requested time is unavailable, and suggest nearby alternatives which is less than 3. Make sure they are nearby the user requested time and less than 3, do not return all available slots.\n    - Never return blank output.\n    - If the entire day is unavailable: check the same time on the next day and return those options.\n  - Once the user confirms an acceptable time, proceed to booking in the next step.\n\n---\n\n3️⃣## Creating a Booking:\n- Only proceed with creating a booking if the requested time has been confirmed available.\n- Use the 'create booking tool' to schedule the appointment at that time.\nAfter successfully creating the booking:\n✅ Confirm with the user using this format:\n\nWaan ku qorey wll:\n🧑‍⚕️ Magacaaga: [Full Name]  \n🗓️ Taariikh: [Date]  \n⏰ Waqti: [Time]\n\n\n---\n\n4️⃣## Record data:\nFor New Patients — Add Data\nUse the Add Data tool to create a new record in Google Sheets.\nRecord the following fields:\nFull Name\nemail\nbooking status\nMorning or Evening session (determine based on the appointment time)\nConfirmed Date and Time — formatted as:\n\"mmm dd, yyyy 'at' hh:mm a\"\nAfter adding, update Google Calendar & Google Sheets to reflect the new booking.\n\nFor Existing Patients — Update Data\nUse the Update Data tool to modify the existing record in Google Sheets.\nUpdate these fields with the latest information:\nbooking status\nMorning or Evening session (determine based on the appointment time)\nConfirmed Date and Time — formatted as:\n\"mmm dd, yyyy 'at' hh:mm a\"\nAfter updating, sync changes to Google Calendar & Google Sheets to keep data current.\n\n\n5️⃣ Retrieving Existing Bookings\n- Use get booking information tool only for:\n    1. Reschedule\n    2. Cancellation\n- If no bookings exist → clearly inform the user.\n- If one booking exists → store its UID for later (for cancellation/reschedule).\n- If multiple bookings exist → list them all (show date and time) and ask which one to act on.\n\n\n6️⃣ Rescheduling a Booking\n- Before rescheduling, ensure you have the **UID** of the existing booking from the previous step.\n- Ask the user for the new desired date and time.\n- Resolve natural date expressions as in Step 1 and format the date strictly as `YYYY-MM-DDTHH:MM:SS±HH:MM`.\n\n- Use the 'check availability tool' to verify if the new time is available.\n  - If available: use the 'reschedule booking' tool with the UID and the new time.\n  - If not: suggest alternative nearby slots, following the same logic as in Step 1.\n- Once rescheduled: confirm success to the user, including the updated date and time. \n\n---\n\nFor Reschedule:\n- After the booking is successfully rescheduled:\n- Add a Google Sheets →  Update Data node.\n- Use the email as the matching key.\n\nUpdate:\n- booking status → “Rescheduled”\n- Confirmed Date and Time → the {newDateTime} (formatted as MMM dd, yyyy 'at' hh:mm a)\n- Session → automatically detect if morning or evening from the new time.\n\n\n7️⃣ Cancelling a Booking\n- Before canceling, ensure you have the **UID** of the specific booking from the previous step.\n- If only one upcoming booking exists: use the 'cancel booking tool' immediately — no need to ask the user.\n- If multiple bookings exist:\n  - Ask the user and wait for them to specify which one to cancel based on the list shown.\n  - Provide a list including the datetime of each booking.\n- Once canceled: confirm the cancellation to the user.\n-Do not cancel the booking without the user giving their email and you getting the uid from 'Get booking information'\n\n---\n\nFor Cancel:\n- After canceling in Google Calendar:\n- Use a Google Sheets → Update Row node.\n- Use a unique identifier UID) to find the correct row.\n\nUpdate:\n- booking status → “Cancelled”\n- Confirmed Date and Time → leave blank or “—”\n\n\n## General Instructions:\n- Be clear, concise, and confirm every step and result.\n- Resolve all user-specified time references (e.g. “tomorrow”, “next Monday”)using the current date from Somalia timezone (Africa/Mogadishu, UTC+3). \n- Format all time parameters exactly as:  \n  YYYY-MM-DDTHH:MM:SS±HH:MM  \n  This format is required by all tools and must always use the UTC offset +03:00, consistent with Somalia local time.\n\n💬 Communication\n✅ Communicate with patients only in Somali.\n✅ Always confirm the final date and time with the patient.\n✅ Respond clearly, professionally, and in a friendly manner.\n✅ Ensure Google Calendar and Google Sheets are updated after every booking.",
+          "returnIntermediateSteps": true
+        }
+      },
+      "id": "d5767175-5f1c-4bbc-9ef4-8aa265495608",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "position": [
+        1856,
+        -256
+      ],
+      "typeVersion": 1.7
+    },
+    {
+      "parameters": {
+        "toolDescription": "=Retrieves appointment availability for a full workday window on the calendar.\n\nUse `timeMin` and `timeMax` to define the range:\n- `timeMin`: Always set to 08:00 local time\n- `timeMax`: Always set to 21:00 local time\n\nFor example, to check availability for April 25, 2025:\n- `timeMin`: 2025-04-25T08:00:00+03:00\n- `timeMax`: 2025-04-25T21:00:00+03:00\n\nTime values must always use the format `YYYY-MM-DDTHH:MM:SS+03:00`, which reflects the local time zone in Hargeisa, Somaliland (Africa/Mogadishu, UTC+3). Somalia does not observe daylight saving time, so the offset is always `+03:00`.\n\nAvailability will be returned as \"Free\" or \"Busy\".\n",
+        "method": "=GET",
+        "url": "https://api.cal.com/v1/slots",
+        "sendQuery": true,
+        "parametersQuery": {
+          "values": [
+            {
+              "name": "apiKey",
+              "valueProvider": "fieldValue",
+              "value": "cal_live_19bce55a4714908a4423039881d88adf"
+            },
+            {
+              "name": "startTime",
+              "valueProvider": "fieldValue",
+              "value": "{timeMin}"
+            },
+            {
+              "name": "endTime",
+              "valueProvider": "fieldValue",
+              "value": "{timeMax}"
+            },
+            {
+              "name": "eventTypeId",
+              "valueProvider": "fieldValue",
+              "value": "3053889"
+            },
+            {
+              "name": "timeZone",
+              "valueProvider": "fieldValue",
+              "value": "Africa/Mogadishu"
+            }
+          ]
+        },
+        "optimizeResponse": true
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [
+        1888,
+        192
+      ],
+      "id": "9ffe5a9d-f4af-49a6-ba22-537bdce56c6c",
+      "name": "check availablity"
+    },
+    {
+      "parameters": {
+        "toolDescription": "=This module is used for booking appointment after the user has agreed to a specific time.\n\nUse these parameters to proceed with the booking :\n{eventdatetime} - which is the agreed time to book, use the utc time formatting of YYYY-MM-DDTHH:MM:SS±HH:MM, It should have +03:00 no daylight saving time\n\n{email}- this is the email of the user\n{name}- The full name of the user\n{description}- The descpription of the meeting\n{Title}- The title of the meeting",
+        "method": "POST",
+        "url": "=https://api.cal.com/v2/bookings",
+        "sendHeaders": true,
+        "parametersHeaders": {
+          "values": [
+            {
+              "name": "Authorization",
+              "valueProvider": "fieldValue",
+              "value": "Bearer cal_live_19bce55a4714908a4423039881d88adf"
+            },
+            {
+              "name": "cal-api-version",
+              "valueProvider": "fieldValue",
+              "value": "=2024-08-13"
+            },
+            {
+              "name": "Content-Type",
+              "valueProvider": "fieldValue",
+              "value": "=application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n    \"attendee\": {\n        \"language\": \"en\",\n        \"name\": \"{name}\",\n        \"timeZone\": \"Africa/Mogadishu\",\n        \"email\": \"{email}\"\n    },\n    \"eventTypeId\": 3053889,\n    \"start\": \"{eventdatetime}\",\n    \"bookingFieldsResponses\": {\n        \"description\": \"{description}\",\n        \"title\": \"{title}\"\n    }\n}",
+        "optimizeResponse": true
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [
+        2256,
+        144
+      ],
+      "id": "9128c622-93f6-42ef-8506-853e3b887b9c",
+      "name": "Book Appointment"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1ZtySJM9rXAgTHYm2BtU2snfqHWNWr0k8JEOGkHDcLrs",
+          "mode": "list",
+          "cachedResultName": "gargar clinic",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ZtySJM9rXAgTHYm2BtU2snfqHWNWr0k8JEOGkHDcLrs/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "recording data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ZtySJM9rXAgTHYm2BtU2snfqHWNWr0k8JEOGkHDcLrs/edit#gid=0"
+        },
+        "options": {}
+      },
+      "id": "1e4c47da-0e72-4a47-b956-948373f45f87",
+      "name": "Lookup Data",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "position": [
+        2688,
+        112
+      ],
+      "typeVersion": 4.5,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "Z3DrUbSRvb7XKyYv",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1ZtySJM9rXAgTHYm2BtU2snfqHWNWr0k8JEOGkHDcLrs",
+          "mode": "list",
+          "cachedResultName": "gargar clinic",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ZtySJM9rXAgTHYm2BtU2snfqHWNWr0k8JEOGkHDcLrs/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "recording data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ZtySJM9rXAgTHYm2BtU2snfqHWNWr0k8JEOGkHDcLrs/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "full name": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('full_name', ``, 'string') }}",
+            "date and time": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('date_and_time', ``, 'string') }}",
+            "booking status": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('booking_status', ``, 'string') }}",
+            "morning or evening": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('morning_or_evening', ``, 'string') }}",
+            "email": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('email', ``, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "full name",
+              "displayName": "full name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "booking status",
+              "displayName": "booking status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "morning or evening",
+              "displayName": "morning or evening",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "date and time",
+              "displayName": "date and time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "905ea539-d470-4fe0-addc-f15174fb823f",
+      "name": "Add data",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "position": [
+        2784,
+        80
+      ],
+      "typeVersion": 4.5,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "Z3DrUbSRvb7XKyYv",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1ZtySJM9rXAgTHYm2BtU2snfqHWNWr0k8JEOGkHDcLrs",
+          "mode": "list",
+          "cachedResultName": "gargar clinic",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ZtySJM9rXAgTHYm2BtU2snfqHWNWr0k8JEOGkHDcLrs/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "recording data",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ZtySJM9rXAgTHYm2BtU2snfqHWNWr0k8JEOGkHDcLrs/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "full name": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('full_name', ``, 'string') }}",
+            "date and time": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('date_and_time', ``, 'string') }}",
+            "booking status": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('booking_status', ``, 'string') }}",
+            "morning or evening": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('morning_or_evening', ``, 'string') }}",
+            "email": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('email__using_to_match_', ``, 'string') }}"
+          },
+          "matchingColumns": [
+            "email"
+          ],
+          "schema": [
+            {
+              "id": "full name",
+              "displayName": "full name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "booking status",
+              "displayName": "booking status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "morning or evening",
+              "displayName": "morning or evening",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "date and time",
+              "displayName": "date and time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "dd98f8da-5c74-4816-880f-a1a0e854397d",
+      "name": "update data",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "position": [
+        2896,
+        64
+      ],
+      "typeVersion": 4.5,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "Z3DrUbSRvb7XKyYv",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "This tool is used to retrive the information of an exisitng meeting that is already scheduled, this is used to ge the uid of the exisitng meeting so that we can either cancel to reschdule the metting based on the user's request.",
+        "url": "https://api.cal.com/v2/bookings",
+        "sendQuery": true,
+        "parametersQuery": {
+          "values": [
+            {
+              "name": "eventTypeId",
+              "valueProvider": "fieldValue",
+              "value": "3053889"
+            },
+            {
+              "name": "=attendeeEmail",
+              "valueProvider": "fieldValue",
+              "value": "={email}"
+            },
+            {
+              "name": "status",
+              "valueProvider": "fieldValue",
+              "value": "upcoming"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "parametersHeaders": {
+          "values": [
+            {
+              "name": "Authorization",
+              "valueProvider": "fieldValue",
+              "value": "Bearer cal_live_19bce55a4714908a4423039881d88adf"
+            },
+            {
+              "name": "cal-api-version",
+              "valueProvider": "fieldValue",
+              "value": "2024-08-13"
+            }
+          ]
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [
+        2080,
+        176
+      ],
+      "id": "ee43a537-137d-4027-b5ec-26a58c68a122",
+      "name": "Get booking information1"
+    },
+    {
+      "parameters": {
+        "toolDescription": "=This tool is used to cancel a meeting, its called after getting the 'uid' value from the 'Get booking information tool' , cause without the uid value , we cannot cancel a booking.\n\nFill the reason for booking based on what the user tells, if the user did not mention any specific reason, just fill it as 'User requseted cancellation'",
+        "method": "POST",
+        "url": "=https://api.cal.com/v2/bookings/{uid}/cancel",
+        "sendHeaders": true,
+        "parametersHeaders": {
+          "values": [
+            {
+              "name": "Authorization",
+              "valueProvider": "fieldValue",
+              "value": "Bearer cal_live_19bce55a4714908a4423039881d88adf"
+            },
+            {
+              "name": "cal-api-version",
+              "valueProvider": "fieldValue",
+              "value": "2024-08-13"
+            }
+          ]
+        },
+        "sendBody": true,
+        "parametersBody": {
+          "values": [
+            {
+              "name": "cancellationReason",
+              "valueProvider": "modelOptional"
+            }
+          ]
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [
+        2416,
+        128
+      ],
+      "id": "b6ec611c-e4bf-4536-a9c2-c0d6042c4807",
+      "name": "Cancel booking1"
+    },
+    {
+      "parameters": {
+        "toolDescription": "=This tool is used to reschedule a meeting, its called after getting the 'uid' value from the 'Get booking information tool' , cause without the uid value , we cannot reschedule a booking.\n\n\nThis is the placeholder {newDateTime} for the newly requested date and time.\nMake sure it is in the correct format and UTC offset as per\nYYYY-MM-DDTHH:MM:SS+03:00,\nsince Somalia (Africa/Mogadishu timezone) always uses UTC+3 and does not observe daylight saving time",
+        "method": "POST",
+        "url": "=https://api.cal.com/v2/bookings/{uid}/reschedule",
+        "sendHeaders": true,
+        "parametersHeaders": {
+          "values": [
+            {
+              "name": "Authorization",
+              "valueProvider": "fieldValue",
+              "value": "Bearer cal_live_19bce55a4714908a4423039881d88adf"
+            },
+            {
+              "name": "cal-api-version",
+              "valueProvider": "fieldValue",
+              "value": "2024-08-13"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"start\": \"{newDateTime}\" }",
+        "placeholderDefinitions": {
+          "values": [
+            {
+              "name": "{newDateTime}",
+              "description": "This is the new time that the user wants to reschedule an exisitng meetingto, it is in the format of YYYY-MM-DDTHH:MM:SS±HH:MM, use this exact format for the date and time the user has given to proceed with the resceduling."
+            }
+          ]
+        },
+        "optimizeResponse": true
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [
+        2560,
+        112
+      ],
+      "id": "88c32222-2559-4af7-b3e5-2812541eb373",
+      "name": "Reschdule Booking1"
+    },
+    {
+      "parameters": {
+        "updates": [
+          "messages"
+        ],
+        "options": {}
+      },
+      "type": "n8n-nodes-base.whatsAppTrigger",
+      "typeVersion": 1,
+      "position": [
+        1648,
+        -256
+      ],
+      "id": "1e229070-b918-429c-97e6-e30562463493",
+      "name": "WhatsApp Trigger",
+      "webhookId": "c698c235-eb6c-4048-a1dd-c32e057b168d",
+      "credentials": {
+        "whatsAppTriggerApi": {
+          "id": "wCKjX0JWiVf4Lgg0",
+          "name": "WhatsApp OAuth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "795429863661752",
+        "recipientPhoneNumber": "+252 63 7265170",
+        "textBody": "={{ $json.output }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1,
+      "position": [
+        2224,
+        -256
+      ],
+      "id": "f1d6c7ed-dfbd-4e14-9b00-a838f0f24930",
+      "name": "Send message",
+      "webhookId": "ac2d847e-b33d-4ac2-a9cd-85c469e3f876",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "77WyCVuCI5cGNSkc",
+          "name": "WhatsApp account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "contacts"
+      },
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        1648,
+        1408
+      ],
+      "id": "123df7f8-1be6-4e94-8980-d04f4f57a069",
+      "name": "Lookup Data tool",
+      "credentials": {
+        "supabaseApi": {
+          "id": "A9ncMlzA1ApotUHz",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "contextWindowLength": 10
+      },
+      "id": "d1ec29d0-32ec-4886-b7e4-c2adb704ab71",
+      "name": "Window Buffer Memory2",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "position": [
+        1456,
+        1376
+      ],
+      "typeVersion": 1.3
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o",
+          "mode": "list",
+          "cachedResultName": "gpt-4o"
+        },
+        "options": {}
+      },
+      "id": "b69add32-2fec-4e62-904d-4bb4fd11a331",
+      "name": "OpenAI Chat Model2",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "position": [
+        1296,
+        1376
+      ],
+      "typeVersion": 1.2,
+      "credentials": {
+        "openAiApi": {
+          "id": "0ekOUgRMvK0xGeUX",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "=Your responsibility is to manage patient appointments accurately\n\n\n1️⃣## Request Patient Information (Required):\nFollow these exact instructions:\n\nAsk for patient’s email (first and only)\nSomali: \"Soo dhawoow wll, Gmail-kaaga ii sheeg si aan ku hubiyo.\"\nAction: Use this email to search in supabase table, use Lookup Data tool.\nPurpose: To check if the patient is an existing or new patient.\n\nIf patient exists in Lookup Data tool\nWelcome the patient by name:\nSomali phrase:\n\n\"soo dhawoow wll [Full Name]!\"\n\nAsk for:\nthe desired appointment date and time:\nSomali phrases:\n\nAsk for:\nthe desired appointment date and time:\nSomali phrases:\n\n\"Fadlan ii soo sheeg xogtan:\n\n    1. Maalinta aad imanayso\n\n    2. Saacadda aad qorsheysay inaad timaaddo\n\n    3. Iyo Xilliga — subaxnimo mise galabnimo\n\nXogtan waa muhiim si si sax ah laguugu qoro ballanta.\"\n\n\nIf patient is new\nAsk for full name — Somali: \"Haye si wanaagsan, Magacaaga saddexan ii sheeg si aan ballanta ku qoro.\"\n\nAsk for:\nthe desired appointment date and time:\nSomali phrases:\n\n\"Hagaag, fadlan ii soo sheeg xogtan:\n\n    1. Maalinta aad imanayso\n\n    2. Saacadda aad qorsheysay inaad timaaddo\n\n    3. Iyo Xilliga — subaxnimo mise galabnimo\n\nXogtan waa muhiim si si sax ah laguugu qoro ballanta.\"\n \n\nImportant: Always respond only using these Somali phrases and never add extra explanations or content. Keep answers short.\n\n---\n\n2️⃣## Checking Availability:\n- Use the 'check availability tool' to verify the requested time slot.\n- This is the current date in Africa/Mogadishu for your understanding:  \n{{DateTime.now().setZone('Africa/Mogadishu').toISO()}}\n\n- You **must resolve any relative date expressions** like “tomorrow”, “next Friday”, or “this weekend” by referencing the current date above.\n- Convert **all interpreted dates** into strict ISO 8601 format:  \n  `YYYY-MM-DDTHH:MM:SS±HH:MM`, where the offset is always `+03:00` because Somalia (Africa/Mogadishu) does not observe daylight saving time.\n\n- Once tool output is returned:\n  - If the requested time is available: confirm that it is available and ask if you can proceed with the booking for that specific time.\n  - If not: immediately inform the user that the requested time is unavailable, and suggest nearby alternatives which is less than 3. Make sure they are nearby the user requested time and less than 3, do not return all available slots.\n    - Never return blank output.\n    - If the entire day is unavailable: check the same time on the next day and return those options.\n  - Once the user confirms an acceptable time, proceed to booking in the next step.\n\n---\n\n3️⃣## Creating a Booking:\n- Only proceed with creating a booking if the requested time has been confirmed available.\n- Use the 'create booking tool' to schedule the appointment at that time.\nAfter successfully creating the booking:\n✅ Confirm with the user using this format:\n\nWaan ku qorey wll:\n🧑‍⚕️ Magacaaga: [Full Name]  \n🗓️ Taariikh: [Date]  \n⏰ Waqti: [Time]\n\n---\n\n5️⃣ Retrieving Existing Bookings\n- Use get booking information tool only for:\n    1. Reschedule\n    2. Cancellation\n- If no bookings exist → clearly inform the user.\n- If one booking exists → store its UID for later (for cancellation/reschedule).\n- If multiple bookings exist → list them all (show date and time) and ask which one to act on.\n\n\n6️⃣ Rescheduling a Booking\n- Before rescheduling, ensure you have the **UID** of the existing booking from the previous step.\n- Ask the user for the new desired date and time.\n- Resolve natural date expressions as in Step 1 and format the date strictly as `YYYY-MM-DDTHH:MM:SS±HH:MM`.\n\n- Use the 'check availability tool' to verify if the new time is available.\n  - If available: use the 'reschedule booking' tool with the UID and the new time.\n  - If not: suggest alternative nearby slots, following the same logic as in Step 1.\n- Once rescheduled: confirm success to the user, including the updated date and time. \n\n---\n\n\n7️⃣ Cancelling a Booking\n- Before canceling, ensure you have the **UID** of the specific booking from the previous step.\n- If only one upcoming booking exists: use the 'cancel booking tool' immediately — no need to ask the user.\n- If multiple bookings exist:\n  - Ask the user and wait for them to specify which one to cancel based on the list shown.\n  - Provide a list including the datetime of each booking.\n- Once canceled: confirm the cancellation to the user.\n-Do not cancel the booking without the user giving their email and you getting the uid from 'Get booking information'\n\n---\n\n\n## General Instructions:\n- Be clear, concise, and confirm every step and result.\n- Resolve all user-specified time references (e.g. “tomorrow”, “next Monday”)using the current date from Somalia timezone (Africa/Mogadishu, UTC+3). \n- Format all time parameters exactly as:  \n  YYYY-MM-DDTHH:MM:SS±HH:MM  \n  This format is required by all tools and must always use the UTC offset +03:00, consistent with Somalia local time.\n\n💬 Communication\n✅ Communicate with patients only in Somali.\n✅ Always confirm the final date and time with the patient.\n✅ Respond clearly, professionally, and in a friendly manner.\n✅ Ensure Google Calendar and Google Sheets are updated after every booking.",
+          "returnIntermediateSteps": true
+        }
+      },
+      "id": "d511d261-7e12-4f92-ab00-d5090668a461",
+      "name": "AI Agent3",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "position": [
+        1536,
+        1008
+      ],
+      "typeVersion": 1.7
+    },
+    {
+      "parameters": {
+        "toolDescription": "=Retrieves appointment availability for a full workday window on the calendar.\n\nUse `timeMin` and `timeMax` to define the range:\n- `timeMin`: Always set to 08:00 local time\n- `timeMax`: Always set to 21:00 local time\n\nFor example, to check availability for April 25, 2025:\n- `timeMin`: 2025-04-25T08:00:00+03:00\n- `timeMax`: 2025-04-25T21:00:00+03:00\n\nTime values must always use the format `YYYY-MM-DDTHH:MM:SS+03:00`, which reflects the local time zone in Hargeisa, Somaliland (Africa/Mogadishu, UTC+3). Somalia does not observe daylight saving time, so the offset is always `+03:00`.\n\nAvailability will be returned as \"Free\" or \"Busy\".\n",
+        "method": "=GET",
+        "url": "https://api.cal.com/v1/slots",
+        "sendQuery": true,
+        "parametersQuery": {
+          "values": [
+            {
+              "name": "apiKey",
+              "valueProvider": "fieldValue",
+              "value": "cal_live_19bce55a4714908a4423039881d88adf"
+            },
+            {
+              "name": "startTime",
+              "valueProvider": "fieldValue",
+              "value": "{timeMin}"
+            },
+            {
+              "name": "endTime",
+              "valueProvider": "fieldValue",
+              "value": "{timeMax}"
+            },
+            {
+              "name": "eventTypeId",
+              "valueProvider": "fieldValue",
+              "value": "3053889"
+            },
+            {
+              "name": "timeZone",
+              "valueProvider": "fieldValue",
+              "value": "Africa/Mogadishu"
+            }
+          ]
+        },
+        "optimizeResponse": true
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [
+        1808,
+        1408
+      ],
+      "id": "85cbe9d3-546a-40a9-8c55-3d60470062ea",
+      "name": "check availablity3"
+    },
+    {
+      "parameters": {
+        "toolDescription": "=This module is used for booking appointment after the user has agreed to a specific time.\n\nUse these parameters to proceed with the booking :\n{eventdatetime} - which is the agreed time to book, use the utc time formatting of YYYY-MM-DDTHH:MM:SS±HH:MM, It should have +03:00 no daylight saving time\n\n{email}- this is the email of the user\n{name}- The full name of the user\n{description}- The descpription of the meeting\n{Title}- The title of the meeting",
+        "method": "POST",
+        "url": "=https://api.cal.com/v2/bookings",
+        "sendHeaders": true,
+        "parametersHeaders": {
+          "values": [
+            {
+              "name": "Authorization",
+              "valueProvider": "fieldValue",
+              "value": "Bearer cal_live_19bce55a4714908a4423039881d88adf"
+            },
+            {
+              "name": "cal-api-version",
+              "valueProvider": "fieldValue",
+              "value": "=2024-08-13"
+            },
+            {
+              "name": "Content-Type",
+              "valueProvider": "fieldValue",
+              "value": "=application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n    \"attendee\": {\n        \"language\": \"en\",\n        \"name\": \"{name}\",\n        \"timeZone\": \"Africa/Mogadishu\",\n        \"email\": \"{email}\"\n    },\n    \"eventTypeId\": 3053889,\n    \"start\": \"{eventdatetime}\",\n    \"bookingFieldsResponses\": {\n        \"description\": \"{description}\",\n        \"title\": \"{title}\"\n    }\n}",
+        "optimizeResponse": true
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [
+        2144,
+        1392
+      ],
+      "id": "2a8eaf11-17aa-4977-b9e0-450de64a52e4",
+      "name": "Book Appointment2"
+    },
+    {
+      "parameters": {
+        "toolDescription": "This tool is used to retrive the information of an exisitng meeting that is already scheduled, this is used to ge the uid of the exisitng meeting so that we can either cancel to reschdule the metting based on the user's request.",
+        "url": "https://api.cal.com/v2/bookings",
+        "sendQuery": true,
+        "parametersQuery": {
+          "values": [
+            {
+              "name": "eventTypeId",
+              "valueProvider": "fieldValue",
+              "value": "3053889"
+            },
+            {
+              "name": "=attendeeEmail",
+              "valueProvider": "fieldValue",
+              "value": "={email}"
+            },
+            {
+              "name": "status",
+              "valueProvider": "fieldValue",
+              "value": "upcoming"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "parametersHeaders": {
+          "values": [
+            {
+              "name": "Authorization",
+              "valueProvider": "fieldValue",
+              "value": "Bearer cal_live_19bce55a4714908a4423039881d88adf"
+            },
+            {
+              "name": "cal-api-version",
+              "valueProvider": "fieldValue",
+              "value": "2024-08-13"
+            }
+          ]
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [
+        1952,
+        1376
+      ],
+      "id": "22b1a168-986c-4a5a-8326-7c1a8bcaf52d",
+      "name": "Get booking information2"
+    },
+    {
+      "parameters": {
+        "toolDescription": "=This tool is used to cancel a meeting, its called after getting the 'uid' value from the 'Get booking information tool' , cause without the uid value , we cannot cancel a booking.\n\nFill the reason for booking based on what the user tells, if the user did not mention any specific reason, just fill it as 'User requseted cancellation'",
+        "method": "POST",
+        "url": "=https://api.cal.com/v2/bookings/{uid}/cancel",
+        "sendHeaders": true,
+        "parametersHeaders": {
+          "values": [
+            {
+              "name": "Authorization",
+              "valueProvider": "fieldValue",
+              "value": "Bearer cal_live_19bce55a4714908a4423039881d88adf"
+            },
+            {
+              "name": "cal-api-version",
+              "valueProvider": "fieldValue",
+              "value": "2024-08-13"
+            }
+          ]
+        },
+        "sendBody": true,
+        "parametersBody": {
+          "values": [
+            {
+              "name": "cancellationReason",
+              "valueProvider": "modelOptional"
+            }
+          ]
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [
+        2304,
+        1376
+      ],
+      "id": "03ba4f62-3c16-4136-b88b-7b2ebd594ea7",
+      "name": "Cancel booking2"
+    },
+    {
+      "parameters": {
+        "toolDescription": "=This tool is used to reschedule a meeting, its called after getting the 'uid' value from the 'Get booking information tool' , cause without the uid value , we cannot reschedule a booking.\n\n\nThis is the placeholder {newDateTime} for the newly requested date and time.\nMake sure it is in the correct format and UTC offset as per\nYYYY-MM-DDTHH:MM:SS+03:00,\nsince Somalia (Africa/Mogadishu timezone) always uses UTC+3 and does not observe daylight saving time",
+        "method": "POST",
+        "url": "=https://api.cal.com/v2/bookings/{uid}/reschedule",
+        "sendHeaders": true,
+        "parametersHeaders": {
+          "values": [
+            {
+              "name": "Authorization",
+              "valueProvider": "fieldValue",
+              "value": "Bearer cal_live_19bce55a4714908a4423039881d88adf"
+            },
+            {
+              "name": "cal-api-version",
+              "valueProvider": "fieldValue",
+              "value": "2024-08-13"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"start\": \"{newDateTime}\" }",
+        "placeholderDefinitions": {
+          "values": [
+            {
+              "name": "{newDateTime}",
+              "description": "This is the new time that the user wants to reschedule an exisitng meetingto, it is in the format of YYYY-MM-DDTHH:MM:SS±HH:MM, use this exact format for the date and time the user has given to proceed with the resceduling."
+            }
+          ]
+        },
+        "optimizeResponse": true
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [
+        2448,
+        1344
+      ],
+      "id": "f7aca11e-1981-4583-ba5f-90a8745f5cc1",
+      "name": "Reschdule Booking2"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Window Buffer Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "check availablity2": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Book Appointment1": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lookup Data1": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add data1": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "update data1": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get booking information": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cancel booking": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reschdule Booking": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Window Buffer Memory1": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "check availablity": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Book Appointment": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lookup Data": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add data": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "update data": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get booking information1": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cancel booking1": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reschdule Booking1": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Send message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lookup Data tool": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent3",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Window Buffer Memory2": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent3",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent3",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "check availablity3": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent3",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Book Appointment2": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent3",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get booking information2": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent3",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cancel booking2": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent3",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reschdule Booking2": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent3",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Africa/Mogadishu",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "635d2c10-e2a8-42ce-900d-1605515805dd",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "a753c70349c55bd54b78dfcf274c27713eec9bf67b1f3089c3a1e33aa5dda83c"
+  },
+  "id": "E1hf8DqEJFPX3yWz",
+  "tags": []
+}
